@@ -1,0 +1,30 @@
+{
+  "Growth Mode": {
+    "Growth Potential": 40,
+    "Right to Win": 25,
+    "Market Attractiveness": 15,
+    "Competition": 10,
+    "Risk": 10
+  },
+  "Balanced (Cipla Default)": {
+    "Growth Potential": 30,
+    "Right to Win": 30,
+    "Market Attractiveness": 20,
+    "Competition": 10,
+    "Risk": 10
+  },
+  "Defensive Mode": {
+    "Growth Potential": 20,
+    "Right to Win": 35,
+    "Market Attractiveness": 15,
+    "Competition": 10,
+    "Risk": 20
+  },
+  "Custom Strategy": {
+    "Growth Potential": 30,
+    "Right to Win": 30,
+    "Market Attractiveness": 20,
+    "Competition": 10,
+    "Risk": 10
+  }
+}

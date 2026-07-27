@@ -1,0 +1,18 @@
+streamlit>=1.38
+pandas>=2.2
+numpy>=1.26
+plotly>=5.22
+openpyxl>=3.1
+
+# AI / agents
+langgraph>=0.2
+google-generativeai>=0.7
+
+# Knowledge base / RAG fallback search (lightweight, always installs cleanly)
+scikit-learn>=1.4
+
+# Document processing
+python-docx>=1.1
+python-pptx>=0.6.23
+pypdf>=4.2
+reportlab>=4.2

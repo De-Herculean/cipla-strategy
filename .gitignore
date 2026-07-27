@@ -1,0 +1,13 @@
+.env
+config/secrets.local.json
+config/activity_log.json
+vector_db/chroma_store/
+knowledge/*/*/
+reports/*.docx
+reports/*.pptx
+reports/*.pdf
+reports/app.log
+uploads/*
+__pycache__/
+*.pyc
+.streamlit/secrets.toml

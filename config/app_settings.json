@@ -1,0 +1,24 @@
+{
+  "app_name": "Cipla Strategy Copilot",
+  "version": "0.1.0",
+  "active_strategy": "Balanced (Cipla Default)",
+  "dataset_path": "data/cardiac_dataset.xlsx",
+  "gemini_model": "gemini-2.5-flash",
+  "gemini_embedding_model": "text-embedding-004",
+  "vector_db_path": "vector_db/chroma_store",
+  "categories": [
+    "Market Intelligence",
+    "Competition Intelligence",
+    "Disease Intelligence",
+    "Innovation Intelligence",
+    "Pricing Intelligence",
+    "Policy Intelligence",
+    "Physician Intelligence",
+    "Macro Intelligence",
+    "General"
+  ],
+  "opportunity_grouping_column": "CARDIAC SUB SEGMENTS",
+  "cipla_company_key": "CIPLA*",
+  "last_dataset_update": null,
+  "last_resource_refresh": null
+}

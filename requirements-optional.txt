@@ -1,0 +1,7 @@
+# Optional: real ChromaDB + Gemini-embedding vector search instead of the
+# built-in TF-IDF fallback. Not included in requirements.txt by default
+# because chromadb pulls in onnxruntime/hnswlib, which occasionally fail to
+# build on Streamlit Community Cloud's default image. Install locally with:
+#   pip install -r requirements-optional.txt
+# The app auto-detects chromadb if present -- no code changes needed.
+chromadb>=0.5
