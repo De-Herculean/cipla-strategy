@@ -40,6 +40,25 @@ def init_session_state() -> None:
         from utils.config_manager import load_resources
         st.session_state.resource_registry = load_resources()
 
+    if "starter_pack_checked" not in st.session_state:
+        st.session_state.starter_pack_checked = True
+        from utils.seed_resources import is_seeded, seed_starter_resources
+        if not is_seeded():
+            try:
+                from utils.gemini_client import embed_texts
+                from vector_db.store import KnowledgeStore
+                store = KnowledgeStore(embed_fn=embed_texts)
+                result = seed_starter_resources(store=store)
+                st.session_state.resource_registry = result["registry"]
+                if result["added"]:
+                    st.session_state.activity_log.add(
+                        "system",
+                        f"Auto-loaded starter resource pack ({len(result['added'])} resources)",
+                        {"resources": result["added"]},
+                    )
+            except Exception as e:
+                logger.error(f"Starter resource pack auto-seed failed: {e}")
+
 
 def render_sidebar_status() -> None:
     from utils.gemini_client import is_configured

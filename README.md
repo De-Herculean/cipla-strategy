@@ -69,9 +69,53 @@ Strategy weights (all sum to 100):
 
 This is a genuinely working app, not a mockup — but it's honest about scope:
 
-- **Website "Refresh"** currently bumps the version number and timestamp as a placeholder; it does not run a live scraper. Wiring a real fetcher (e.g. `web_fetch`-style logic per source) is a natural next increment and the versioning/metadata plumbing underneath is already built to support it.
-- **Disease / Innovation / Policy / Macro agents** rely entirely on whatever you upload to the Knowledge Base (there's no such data in the internal dataset) — upload a WHO report, a CDSCO filing, an NPPA circular, etc., and they'll ground on it immediately.
+- **Website "Refresh"** now does a real live HTTP fetch (see below) — this was previously a placeholder that just bumped a version number; it isn't anymore.
+- **Disease / Innovation / Policy / Macro / Competition / Market agents** now ship with a pre-loaded Starter Resource Pack (see below) so they're never running on zero evidence — but it's still a starting point, not a substitute for licensed WHO/IQVIA/NPPA feeds for a real production deployment.
 - **ChromaDB + Gemini embeddings** are used when available; both fall back automatically (TF-IDF search, rule-based narrative) so the platform is fully usable offline/without an API key.
+
+## Starter Resource Pack (pre-fetched external intelligence)
+
+The app ships with **7 pre-researched, properly-sourced Markdown briefs**
+covering exactly the external-intelligence categories the case brief calls
+out — so Disease/Innovation/Pricing/Policy/Macro/Competition/Market agents
+aren't running on zero evidence the moment you open the app:
+
+| Brief | Category | Covers |
+|---|---|---|
+| CVD Burden in India | Disease Intelligence | Hypertension/IHD/dyslipidemia prevalence trends, urban vs rural gaps |
+| NPPA/DPCO Pricing Environment | Pricing Intelligence | Ceiling-price mechanics, historical cardiac/anti-diabetic price actions |
+| Ayushman Bharat & PLI Schemes | Policy Intelligence | PM-JAY national rollout, pharma PLI/Bulk Drug Park progress |
+| Macro Demand Drivers | Macro Intelligence | Ageing, urbanisation, PM2.5 pollution, GDP growth |
+| CDSCO / FDC Regulatory Pipeline | Innovation Intelligence | Fixed-dose-combination approval landscape |
+| Cipla Competitive Position FY26 | Competition Intelligence | Cipla FY26 results, Dytor cardiac brand, manufacturing standing |
+| IPM Growth Context | Market Intelligence | Benchmark growth rate to judge opportunity-space CAGR against |
+
+**This loads automatically the first time the app runs** (tracked via
+`app_settings["starter_pack_loaded"]`) — no clicks needed. You can also
+reload/re-check it manually anytime from the **Resource Manager** page (it's
+idempotent — re-running skips anything already registered by name). Every
+brief ends with a "Sources" section naming the original publisher, and an
+explicit note that it's a *starter* resource meant to be supplemented or
+replaced with live/licensed feeds for production use — these are honest
+research summaries, not a substitute for WHO/IQVIA/NPPA direct data feeds.
+
+## Real live resource fetching
+
+The **Refresh** button (per-resource or "Refresh All Resources") now does a
+genuine HTTP fetch — not a placeholder version bump. For `Website`,
+`Government Website`, `News Feed`, and `API` type resources with a URL:
+- `utils/web_fetcher.py` does a real `requests.get`, strips
+  script/style/nav noise with BeautifulSoup, and returns clean text (or
+  extracts text directly if the URL serves a PDF).
+- The result is stored as a new version (old versions are kept, never
+  overwritten), rechunked, and re-embedded into the vector store.
+- Fetch failures (bad URL, timeout, JS-rendered page with no static text)
+  are caught and shown clearly rather than silently failing.
+
+This also runs at add-time: adding a Website/Government Website/News
+Feed/API resource with a URL (and no file upload) fetches it immediately by
+default — uncheck "Fetch URL content now" to just register the URL as a
+reference without fetching yet.
 
 ## Deploy to Streamlit Community Cloud
 

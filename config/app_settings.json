@@ -20,5 +20,6 @@
   "opportunity_grouping_column": "CARDIAC SUB SEGMENTS",
   "cipla_company_key": "CIPLA*",
   "last_dataset_update": null,
-  "last_resource_refresh": null
+  "last_resource_refresh": null,
+  "starter_pack_loaded": false
 }
