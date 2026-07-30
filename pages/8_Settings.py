@@ -5,7 +5,7 @@ import streamlit as st
 
 from utils.session import init_session_state, render_sidebar_status
 from utils.config_manager import load_app_settings, save_app_settings
-from utils.gemini_client import is_configured
+from utils.llm_client import is_configured, get_provider
 
 st.set_page_config(page_title="Settings — Cipla Strategy Copilot", page_icon="🛠️", layout="wide")
 init_session_state()
@@ -33,7 +33,7 @@ if st.button("Save settings"):
 st.divider()
 st.subheader("Connection status")
 c1, c2 = st.columns(2)
-c1.markdown(f"**Gemini API:** {'🟢 Connected' if is_configured() else '🔴 Not configured'}")
+c1.markdown(f"**AI Provider ({get_provider().title()}):** {'🟢 Connected' if is_configured() else '🔴 Not configured'}")
 c2.markdown(f"**Dataset:** {'🟢 Loaded' if st.session_state.get('dataset_loaded') else '🔴 Not loaded'}")
 
 st.divider()

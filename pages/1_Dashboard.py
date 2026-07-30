@@ -5,7 +5,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from utils.session import init_session_state, render_sidebar_status
-from utils.gemini_client import is_configured
+from utils.llm_client import is_configured, get_provider
 from utils.scoring_engine import build_opportunity_table
 
 st.set_page_config(page_title="Dashboard — Cipla Strategy Copilot", page_icon="📊", layout="wide")
@@ -21,7 +21,7 @@ if st.session_state.raw_dataset is None:
 # ------------------------------------------------------------------ status row
 c1, c2, c3, c4, c5 = st.columns(5)
 c1.metric("Strategy mode", st.session_state.strategy_name)
-c2.metric("Gemini status", "Connected" if is_configured() else "Not configured")
+c2.metric("AI Provider", f"{get_provider().title()} — {'Connected' if is_configured() else 'Not configured'}")
 c3.metric("Knowledge base", "Initialized")
 c4.metric("Dataset rows", f"{len(st.session_state.raw_dataset):,}")
 last_run = "Not yet run" if not st.session_state.pipeline_state else "Available"

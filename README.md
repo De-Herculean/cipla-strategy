@@ -73,6 +73,29 @@ This is a genuinely working app, not a mockup — but it's honest about scope:
 - **Disease / Innovation / Policy / Macro / Competition / Market agents** now ship with a pre-loaded Starter Resource Pack (see below) so they're never running on zero evidence — but it's still a starting point, not a substitute for licensed WHO/IQVIA/NPPA feeds for a real production deployment.
 - **ChromaDB + Gemini embeddings** are used when available; both fall back automatically (TF-IDF search, rule-based narrative) so the platform is fully usable offline/without an API key.
 
+## What's new: deeper AI Analysis, trend-driven scenarios, and rate-limit relief
+
+**AI Analysis page now shows:**
+- Raw **Market Size, 2yr CAGR, Cipla Value Share** alongside the normalized 0-100 scores (not just the abstracted score).
+- **Cipla Company Growth** — Cipla's own 2yr CAGR *within* each space, distinct from the market's overall growth, plus the **gap** between them (is Cipla gaining or losing relative share?). Shown as a diagnostic, deliberately **not** folded into the weighted score — see the in-page explanation for why (short version: it would double-count with Right-to-Win, which already reflects current share level).
+- **"Why These Opportunities" rationale** — a rule-based (no LLM required) plain-language paragraph per top-ranked space, citing the actual numbers (market size, growth vs. IPM benchmark, Cipla's share and momentum, HHI/leading competitor, risk) and naming the specific trade-off(s) at play.
+- **Competitor Breakdown** — per opportunity space, a Market Share / Company Growth / Brand Strength / Competitor Threat table across the top competing companies (Brand Strength blends brand-portfolio breadth with share; Competitor Threat blends share (60%) with growth momentum (40%)).
+
+**Scenario Simulator now includes an AI-Suggested Scenario:**
+Instead of only manual sliders, click **"Generate AI-Suggested Scenario from Recent Trends"** — this looks at real signals already in your dataset (year-over-year MAT growth acceleration/deceleration, recent price-to-retailer movement) and proposes a starting scenario with the reasoning shown for every value. It's honest about its limits: three of the seven assumptions (Patent Expiry, Government Incentives, Doctor Adoption) have no internal data proxy at all, and it says so explicitly rather than inventing a confident-looking number. You can then compare **Baseline vs. Your Custom Scenario vs. AI-Suggested Scenario** side by side, including a table of where your manual judgment and the data-driven suggestion actually disagree.
+
+## AI Provider & rate-limit management
+
+Two independent controls, both in **Strategy Configuration**, address the free-tier rate-limit problem directly:
+
+1. **AI Agent Mode** — the pipeline can fire up to 9 LLM calls per run (one per specialist agent, plus final synthesis). Default is now **"Final Synthesis Only"**: specialist agents (Market, Competition, Disease, etc.) run on rule-based summaries grounded in real dataset stats + retrieved Knowledge Base context, and only the final executive narrative spends an LLM call. This alone cuts API usage by ~90%.
+2. **AI Provider** — choose between:
+   - **Google Gemini** (2.5 Flash) — free tier is roughly 10-15 requests/minute as of mid-2026 (Google has reduced free-tier limits a few times over the past year; check [ai.google.dev](https://ai.google.dev) for current numbers).
+   - **Groq** (Llama 3.1 8B Instant) — genuinely free, no credit card, no billing ever, with a free tier around 30 requests/minute (roughly 2-3x Gemini's) and 14,400 requests/day, though a tighter per-minute token budget. Get a key at [console.groq.com/keys](https://console.groq.com/keys). This is the better fit if you're hitting Gemini rate limits and don't want to add billing anywhere.
+   - **None** — fully rule-based, zero API calls, works with no key at all.
+
+Both `utils/gemini_client.py` and `utils/groq_client.py` retry with exponential backoff (1s/2s/4s) specifically on 429/rate-limit errors before falling back to the rule-based summary, so a transient rate-limit hit doesn't silently produce a worse answer than necessary.
+
 ## Starter Resource Pack (pre-fetched external intelligence)
 
 The app ships with **7 pre-researched, properly-sourced Markdown briefs**

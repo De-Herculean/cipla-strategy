@@ -14,7 +14,7 @@ from __future__ import annotations
 import streamlit as st
 
 from utils.session import init_session_state, render_sidebar_status
-from utils.gemini_client import is_configured
+from utils.llm_client import is_configured, get_provider
 
 st.set_page_config(
     page_title="Cipla Strategy Copilot",
@@ -52,7 +52,7 @@ with col1:
 with col2:
     st.metric("Strategy mode", st.session_state.strategy_name)
 with col3:
-    st.metric("Gemini", "Connected" if is_configured() else "Not configured")
+    st.metric("AI Provider", f"{get_provider().title()} — {'Connected' if is_configured() else 'Not configured'}")
 with col4:
     st.metric("Activity log entries", len(st.session_state.activity_log.all()))
 

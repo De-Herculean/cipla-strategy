@@ -16,7 +16,7 @@ import json
 from typing import Any, Dict
 
 from agents.state import CopilotState
-from utils.gemini_client import generate_text, is_configured
+from utils.llm_client import generate_text, final_synthesis_should_call_llm
 
 
 def _rule_based_narrative(state: CopilotState) -> Dict[str, Any]:
@@ -59,7 +59,7 @@ def _rule_based_narrative(state: CopilotState) -> Dict[str, Any]:
 
 
 def run(state: CopilotState) -> CopilotState:
-    if not is_configured():
+    if not final_synthesis_should_call_llm():
         result = _rule_based_narrative(state)
         state["agent_outputs"]["gemini_strategy"] = result
         return state

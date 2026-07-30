@@ -5,6 +5,8 @@
   "dataset_path": "data/cardiac_dataset.xlsx",
   "gemini_model": "gemini-2.5-flash",
   "gemini_embedding_model": "text-embedding-004",
+  "llm_provider": "gemini",
+  "llm_agent_mode": "final_only",
   "vector_db_path": "vector_db/chroma_store",
   "categories": [
     "Market Intelligence",

@@ -14,6 +14,7 @@ zero Gemini connectivity.
 
 from __future__ import annotations
 
+import time
 from typing import List, Optional
 
 from utils.config_manager import get_gemini_api_key
@@ -43,10 +44,18 @@ def validate_api_key(api_key: str) -> bool:
         return False
 
 
-def generate_text(prompt: str, model_name: str = DEFAULT_MODEL, system_instruction: Optional[str] = None) -> str:
+def generate_text(prompt: str, model_name: str = DEFAULT_MODEL, system_instruction: Optional[str] = None,
+                   max_retries: int = 3) -> str:
     """Generate text with Gemini. Returns a fallback message (never raises)
     if Gemini isn't configured/reachable, so calling agents can just check
     for the fallback marker if they need to branch.
+
+    Retries with exponential backoff (1s, 2s, 4s) specifically on 429 /
+    rate-limit / resource-exhausted errors, since Gemini's free tier is
+    RPM-limited (as low as 10-15 requests/minute) and a multi-agent
+    pipeline firing several calls in quick succession routinely hits this.
+    Does NOT retry on other error types (invalid key, bad prompt, etc.) --
+    those won't succeed on retry and would just waste the attempt budget.
     """
     api_key = get_gemini_api_key()
     if not api_key:
@@ -57,11 +66,31 @@ def generate_text(prompt: str, model_name: str = DEFAULT_MODEL, system_instructi
 
         genai.configure(api_key=api_key)
         model = genai.GenerativeModel(model_name, system_instruction=system_instruction)
-        response = model.generate_content(prompt)
-        return response.text
     except Exception as e:
-        logger.error(f"Gemini generation failed: {e}")
-        return f"[Gemini call failed: {e}. Showing rule-based summary instead.]"
+        logger.error(f"Gemini setup failed: {e}")
+        return f"[Gemini setup failed: {e}. Showing rule-based summary instead.]"
+
+    last_error = None
+    for attempt in range(max_retries):
+        try:
+            response = model.generate_content(prompt)
+            return response.text
+        except Exception as e:
+            last_error = e
+            err_str = str(e).lower()
+            is_rate_limit = any(marker in err_str for marker in ("429", "rate limit", "resource_exhausted", "quota"))
+            if is_rate_limit and attempt < max_retries - 1:
+                wait_s = 2 ** attempt  # 1s, 2s, 4s
+                logger.warning(f"Gemini rate-limited (attempt {attempt + 1}/{max_retries}), backing off {wait_s}s")
+                time.sleep(wait_s)
+                continue
+            break
+
+    logger.error(f"Gemini generation failed after retries: {last_error}")
+    if last_error and any(m in str(last_error).lower() for m in ("429", "rate limit", "resource_exhausted", "quota")):
+        return ("[Gemini free-tier rate limit hit (too many requests/minute). Showing rule-based summary instead. "
+                "See Strategy Configuration → AI Agent Mode to reduce API calls, or switch providers in Settings.]")
+    return f"[Gemini call failed: {last_error}. Showing rule-based summary instead.]"
 
 
 def embed_texts(texts: List[str], model_name: str = DEFAULT_EMBED_MODEL) -> Optional[List[List[float]]]:

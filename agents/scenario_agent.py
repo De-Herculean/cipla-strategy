@@ -13,7 +13,7 @@ from typing import Any, Dict
 
 import pandas as pd
 
-from utils.gemini_client import generate_text, is_configured
+from utils.llm_client import generate_text, final_synthesis_should_call_llm
 from utils.scoring_engine import apply_strategy_weights
 
 # Maps a user-facing assumption slider to the underlying metric column(s)
@@ -81,7 +81,7 @@ def _explain(rank_changes, assumption_sliders: Dict[str, float]) -> str:
     active = {k: v for k, v in assumption_sliders.items() if abs(v - 1.0) > 0.01}
     movers = ", ".join(f"{c['Opportunity Space']} ({'+' if c['movement']>0 else ''}{c['movement']})" for c in rank_changes[:5])
 
-    if not is_configured():
+    if not final_synthesis_should_call_llm():
         assumption_desc = ", ".join(f"{k} x{v:.2f}" for k, v in active.items()) or "no material change"
         return (
             f"With assumptions set to {assumption_desc}, the biggest rank movers were: {movers}. "

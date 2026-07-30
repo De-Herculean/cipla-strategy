@@ -54,6 +54,16 @@ def _herfindahl(shares: pd.Series) -> float:
     return float((s ** 2).sum() * 10000)
 
 
+def _company_cagr(mat24: float, mat26: float) -> float:
+    """2-year CAGR for a single company's sales within a space. Returns a
+    capped/flagged value for new entrants (0 sales in the base year) rather
+    than an undefined or infinite growth rate.
+    """
+    if mat24 > 0:
+        return ((mat26 / mat24) ** 0.5 - 1) * 100
+    return 100.0 if mat26 > 0 else 0.0  # 100 = "new entrant" flag, capped not infinite
+
+
 def build_opportunity_table(df: pd.DataFrame, cipla_key: str = CIPLA_KEY,
                              group_col: str = GROUP_COL) -> pd.DataFrame:
     """Aggregate the raw dataset into one row per opportunity space (sub-segment)
@@ -80,8 +90,17 @@ def build_opportunity_table(df: pd.DataFrame, cipla_key: str = CIPLA_KEY,
         shares = (company_shares / total) if total > 0 else company_shares
         hhi = _herfindahl(shares)
 
-        cipla_sales = g.loc[g["COMPANY"] == cipla_key, "MAT FEB'26"].sum()
+        cipla_mask = g["COMPANY"] == cipla_key
+        cipla_sales_24 = g.loc[cipla_mask, "MAT FEB'24"].sum()
+        cipla_sales = g.loc[cipla_mask, "MAT FEB'26"].sum()
         cipla_share_pct = (cipla_sales / mat_26 * 100) if mat_26 > 0 else 0.0
+
+        # Company Growth: Cipla's OWN 2yr CAGR in this space, distinct from
+        # the overall market CAGR above -- this tells you whether Cipla is
+        # gaining or losing momentum relative to the category, not just
+        # what the category itself is doing.
+        cipla_company_growth = _company_cagr(cipla_sales_24, cipla_sales)
+        growth_gap = cipla_company_growth - cagr  # + = Cipla outgrowing the market
 
         parent_segment = g[SEGMENT_COL].mode().iat[0] if not g[SEGMENT_COL].mode().empty else None
         cipla_adjacent = 1.0 if parent_segment in cipla_segments else 0.0
@@ -105,6 +124,8 @@ def build_opportunity_table(df: pd.DataFrame, cipla_key: str = CIPLA_KEY,
             "HHI": round(hhi, 1),
             "Volatility (%)": round(vol, 2),
             "Cipla Value Share (%)": round(cipla_share_pct, 2),
+            "Cipla Company Growth (2yr CAGR %)": round(cipla_company_growth, 2),
+            "Cipla vs Market Growth Gap (pp)": round(growth_gap, 2),
             "Cipla Present in Parent Segment": bool(cipla_adjacent),
             "No. of Companies": n_companies,
             "No. of Brands": n_brands,
@@ -163,3 +184,96 @@ def apply_strategy_weights(table: pd.DataFrame, weights: Dict[str, float],
 
 def top_opportunities(scored_table: pd.DataFrame, n: int = 5) -> pd.DataFrame:
     return scored_table.head(n).reset_index(drop=True)
+
+
+def build_competitor_breakdown(df: pd.DataFrame, opportunity_space: str,
+                                group_col: str = GROUP_COL, top_n: int = 5) -> pd.DataFrame:
+    """Per-company competitive breakdown WITHIN one opportunity space:
+    Market Share, Company Growth (that company's own 2yr CAGR in this space),
+    Brand Strength, and a combined Competitor Threat score.
+
+    Brand Strength = blend of how many distinct brands a company fields in
+    this space and its share (breadth of flanking + actual presence).
+    Competitor Threat = blend of share (60%) and growth momentum (40%) --
+    a competitor with both high share AND high growth is the biggest threat;
+    high share + shrinking growth is a defensible-but-fading incumbent.
+    """
+    g = df[df[group_col] == opportunity_space]
+    if g.empty:
+        return pd.DataFrame()
+
+    rows = []
+    for company, cg in g.groupby("COMPANY"):
+        mat24 = cg["MAT FEB'24"].sum()
+        mat26 = cg["MAT FEB'26"].sum()
+        n_brands = cg["BRANDS"].nunique() if "BRANDS" in cg.columns else 0
+        rows.append({
+            "Company": company,
+            "MAT FEB'26": mat26,
+            "Company Growth (2yr CAGR %)": round(_company_cagr(mat24, mat26), 2),
+            "No. of Brands": n_brands,
+        })
+
+    breakdown = pd.DataFrame(rows)
+    total = breakdown["MAT FEB'26"].sum()
+    breakdown["Market Share (%)"] = (breakdown["MAT FEB'26"] / total * 100).round(2) if total > 0 else 0.0
+
+    breakdown["Brand Strength"] = (
+        _minmax(breakdown["No. of Brands"]) * 0.5 + _minmax(breakdown["Market Share (%)"]) * 0.5
+    ).round(1)
+
+    growth_clipped = breakdown["Company Growth (2yr CAGR %)"].clip(-50, 100)
+    breakdown["Competitor Threat"] = (
+        _minmax(breakdown["Market Share (%)"]) * 0.6 + _minmax(growth_clipped) * 0.4
+    ).round(1)
+
+    breakdown = breakdown.sort_values("Market Share (%)", ascending=False).head(top_n).reset_index(drop=True)
+    return breakdown[["Company", "Market Share (%)", "Company Growth (2yr CAGR %)", "No. of Brands", "Brand Strength", "Competitor Threat"]]
+
+
+def generate_rationale(row: pd.Series, rank: int) -> str:
+    """Rule-based, always-available (no LLM needed) plain-language explanation
+    of why a specific opportunity space landed where it did in the ranking --
+    references the actual underlying numbers rather than generic phrasing.
+    """
+    size_col = "Market Size (MAT FEB'26, Rs.)"
+    parts = [
+        f"**#{rank} — {row['Opportunity Space']}** (Opportunity Score {row['Opportunity Score']:.0f}/100, "
+        f"Confidence {row['Confidence Score']:.0f}/100)."
+    ]
+
+    parts.append(
+        f"Market size is Rs.{row[size_col]:,.0f} (MAT FEB'26), growing at a {row['2yr CAGR (%)']:.1f}% "
+        f"2-year CAGR — that's {'above' if row['2yr CAGR (%)'] > 8 else 'roughly in line with or below'} "
+        f"the ~7-9% Indian Pharma Market benchmark."
+    )
+
+    parts.append(
+        f"Cipla currently holds a {row['Cipla Value Share (%)']:.1f}% value share here"
+        + (
+            f", and Cipla's own sales in this space are growing at {row['Cipla Company Growth (2yr CAGR %)']:.1f}% "
+            f"— {'outpacing' if row['Cipla vs Market Growth Gap (pp)'] > 0 else 'trailing'} the overall market by "
+            f"{abs(row['Cipla vs Market Growth Gap (pp)']):.1f} percentage points, "
+            f"suggesting Cipla is {'gaining' if row['Cipla vs Market Growth Gap (pp)'] > 0 else 'losing'} relative share."
+            if row["Cipla Value Share (%)"] > 0 else ", i.e. effectively unpenetrated today."
+        )
+    )
+
+    parts.append(
+        f"Competitive intensity is {'low (fragmented)' if row['Competition'] > 65 else 'moderate' if row['Competition'] > 35 else 'high (concentrated)'} "
+        f"(HHI {row['HHI']:.0f}, led by {row['Leading Competitor']} at {row['Leading Competitor Share (%)']:.1f}% share), "
+        f"and demand stability is {'high' if row['Risk'] > 65 else 'moderate' if row['Risk'] > 35 else 'lower'} "
+        f"(Risk score {row['Risk']:.0f}/100)."
+    )
+
+    trade_offs = []
+    if row["Market Attractiveness"] > 70 and row["Growth Potential"] < 40:
+        trade_offs.append("large-but-maturing (size vs. growth)")
+    if row["Growth Potential"] > 70 and row["Competition"] < 40:
+        trade_offs.append("fast-growing-but-crowded (growth vs. competition)")
+    if row["Market Attractiveness"] > 70 and row["Right to Win"] < 40:
+        trade_offs.append("attractive-but-underpenetrated (attractiveness vs. right-to-win)")
+    if trade_offs:
+        parts.append(f"Key trade-off(s): {', '.join(trade_offs)}.")
+
+    return " ".join(parts)

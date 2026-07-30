@@ -61,13 +61,13 @@ def init_session_state() -> None:
 
 
 def render_sidebar_status() -> None:
-    from utils.gemini_client import is_configured
+    from utils.llm_client import is_configured, get_provider
 
     st.sidebar.markdown("## 🫀 Cipla Strategy Copilot")
     st.sidebar.caption("AI Decision Intelligence — Cardiac Market")
     st.sidebar.divider()
     st.sidebar.markdown(f"**Strategy mode:** {st.session_state.strategy_name}")
-    st.sidebar.markdown(f"**Gemini API:** {'🟢 Connected' if is_configured() else '🔴 Not configured'}")
+    st.sidebar.markdown(f"**AI Provider ({get_provider().title()}):** {'🟢 Connected' if is_configured() else '🔴 Not configured'}")
     st.sidebar.markdown(f"**Dataset:** {'🟢 Loaded' if st.session_state.get('dataset_loaded') else '🔴 Not loaded'}")
     st.sidebar.markdown("**Knowledge base:** 🟢 Initialized")
     st.sidebar.divider()

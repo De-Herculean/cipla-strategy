@@ -18,7 +18,7 @@ from __future__ import annotations
 import json
 from typing import Any, Dict, List, Optional
 
-from utils.gemini_client import generate_text, is_configured
+from utils.llm_client import generate_text, specialist_agents_should_call_llm
 from vector_db.store import KnowledgeStore
 
 _store: Optional[KnowledgeStore] = None
@@ -50,7 +50,7 @@ def run_llm_agent(agent_name: str, category: str, instructions: str,
     context_hits = retrieve_context(category, query)
     context_text = "\n---\n".join(h["text"][:1200] for h in context_hits) if context_hits else "(no uploaded resources found in this category yet)"
 
-    if not is_configured():
+    if not specialist_agents_should_call_llm():
         result = fallback_builder(dataset_stats, context_hits)
         result["_source"] = "rule_based_fallback"
         result["_context_used"] = [h.get("metadata", {}) for h in context_hits]
